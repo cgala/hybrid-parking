@@ -159,9 +159,21 @@ async function ReservasPage() {
                     </Link>
                   ) : reserva.estado === 'FINALIZADA' &&
                     reserva.pago?.estado === 'APROBADO' ? (
-                    <span className='text-xs font-semibold text-primary'>
-                      Pagado ✓
-                    </span>
+                    <div className='flex flex-col gap-1'>
+                      <span className='text-xs font-semibold text-primary'>
+                        Pagado ✓
+                      </span>
+                      {!reserva.calificaciones.some(
+                        (c) => c.sentido === 'CONDUCTOR_A_GARAJE'
+                      ) && (
+                        <Link
+                          href={`/calificar/${reserva.id}`}
+                          className='text-primary underline text-xs'
+                        >
+                          Calificar garaje
+                        </Link>
+                      )}
+                    </div>
                   ) : reserva.estado === 'FINALIZADA' && !reserva.pago ? (
                     <span className='text-xs text-muted-foreground'>
                       cobro pendiente de lectura

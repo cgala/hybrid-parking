@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { redirect } from 'next/navigation';
 import { obtenerGaraje } from '@/utils/actions/garaje';
 import FavoritoToggle from '@/components/card/FavoritoToggle';
+import ListaCalificaciones from '@/components/garaje/ListaCalificaciones';
 import PanelCarga from '@/components/garaje/PanelCarga';
 import PanelReserva from '@/components/garaje/PanelReserva';
 import { formatearMoneda } from '@/utils/formato';
@@ -106,6 +107,8 @@ async function FichaGarajePage({ params }: { params: { id: string } }) {
             longitud={garaje.longitud}
             nombre={garaje.nombre}
           />
+
+          <ListaCalificaciones garajeId={garaje.id} />
         </div>
 
         {/* columna lateral */}

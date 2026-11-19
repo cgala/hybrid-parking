@@ -67,6 +67,21 @@ export const esquemaReserva = z
     message: 'El rango de fechas es inválido',
   });
 
+export const esquemaCalificacion = z.object({
+  reservaId: z.string().min(1),
+  puntaje: z.coerce
+    .number()
+    .int()
+    .min(1, { message: 'El puntaje va de 1 a 5' })
+    .max(5, { message: 'El puntaje va de 1 a 5' }),
+  comentario: z
+    .string()
+    .min(10, { message: 'El comentario debe tener al menos 10 caracteres' })
+    .max(1000, { message: 'El comentario no puede superar los 1000 caracteres' }),
+  // El checkbox llega como 'on' o no llega: coerce lo convierte a boolean
+  incumplimiento: z.coerce.boolean().optional().default(false),
+});
+
 export function validarConEsquema<T>(schema: ZodSchema<T>, data: unknown): T {
   const result = schema.safeParse(data);
 

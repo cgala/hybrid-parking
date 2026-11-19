@@ -247,6 +247,7 @@ export const misReservas = async () => {
       contrato: { select: { numero: true, archivoPdf: true } },
       pago: { select: { estado: true, montoTotal: true } },
       sesionDeCarga: { select: { estado: true } },
+      calificaciones: { select: { sentido: true } },
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -405,4 +406,60 @@ export const aprobarPago = async (prevState: {
     return renderError(error);
   }
   redirect('/reservas');
+};
+
+// UC-07: las reservas sobre los garajes del propietario, con la liquidacion.
+export const reservasRecibidas = async () => {
+  const user = await obtenerUsuarioAutenticado();
+  return db.reserva.findMany({
+    where: { garaje: { propietarioId: user.id } },
+    include: {
+      garaje: { select: { id: true, nombre: true } },
+      conductor: { select: { nombre: true, apellido: true } },
+      pago: { select: { estado: true } },
+      sesionDeCarga: { select: { kwhConsumidos: true, costoEnergia: true } },
+      calificaciones: { select: { sentido: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+};
+
+// UC-07 2b: el conductor no se presento. Libera fechas, no genera cobro,
+// y habilita la calificacion con marca de incumplimiento (UC-14 1b).
+export const marcarNoPresentada = async (prevState: {
+  reservaId: string;
+}): Promise<{ message: string }> => {
+  const { reservaId } = prevState;
+  const user = await obtenerUsuarioAutenticado();
+
+  try {
+    const reserva = await db.reserva.findUnique({
+      where: { id: reservaId, garaje: { propietarioId: user.id } }, // solo el dueño
+      select: { estado: true, fechaInicio: true },
+    });
+    if (!reserva) throw new Error('La reserva no existe');
+
+    // "Verificar que no hubo check-in": si esta EN_CURSO, el conductor vino.
+    if (reserva.estado !== 'CONFIRMADA') {
+      return {
+        message: 'Solo una reserva confirmada puede marcarse como no presentada',
+      };
+    }
+    if (reserva.fechaInicio > new Date()) {
+      return { message: 'Todavía no llegó la fecha de inicio de la reserva' };
+    }
+
+    await db.reserva.update({
+      where: { id: reservaId },
+      data: { estado: 'NO_PRESENTADA' },
+    });
+
+    revalidatePath('/reservas-recibidas');
+    return {
+      message:
+        'Reserva marcada como no presentada: fechas liberadas y sin cobro. Podés calificar al conductor.',
+    };
+  } catch (error) {
+    return renderError(error);
+  }
 };
