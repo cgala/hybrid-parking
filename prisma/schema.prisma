@@ -1,0 +1,231 @@
+// Esquema Prisma de Hybrid Parking
+// Fuente de verdad: docs/10-8-1-clases-de-diseno.md, sección 2 ("Esquema Prisma derivado").
+// No cambiar nombres, estados ni reglas sin actualizar la sección 10 de la tesis.
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ----- Tipos enumerados -----
+
+enum NivelCarga {
+  LENTA_10A
+  SEMIRAPIDA_20A
+}
+
+enum EstadoReserva {
+  CONFIRMADA
+  EN_CURSO
+  FINALIZADA
+  CANCELADA
+  NO_PRESENTADA
+}
+
+enum EstadoPago {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+enum EstadoSesion {
+  ABIERTA
+  CERRADA
+  PENDIENTE_LECTURA
+}
+
+enum SentidoCalificacion {
+  CONDUCTOR_A_GARAJE
+  PROPIETARIO_A_CONDUCTOR
+}
+
+enum AccionComando {
+  ENCENDER
+  APAGAR
+}
+
+// ----- Modelos -----
+
+model Usuario {
+  id             String            @id @default(uuid())
+  clerkId        String            @unique
+  tuyaUid        String?           @unique // UID de la cuenta Smart Life vinculada al proyecto Tuya
+  nombre         String
+  apellido       String
+  nombreUsuario  String
+  email          String
+  fotoPerfil     String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  garajes        Garaje[]
+  reservas       Reserva[]
+  calificaciones Calificacion[]
+  favoritos      Favorito[]
+  comandos       RegistroComando[]
+}
+
+model Garaje {
+  id            String      @id @default(uuid())
+  propietario   Usuario     @relation(fields: [propietarioId], references: [clerkId], onDelete: Cascade)
+  propietarioId String
+  nombre        String
+  descripcion   String
+  categoria     String
+  direccion     String
+  ciudad        String
+  zona          String
+  latitud       Float
+  longitud      Float
+  ancho         Decimal     @db.Decimal(4, 2)
+  largo         Decimal     @db.Decimal(4, 2)
+  alto          Decimal     @db.Decimal(4, 2)
+  techado       Boolean     @default(false)
+  precioPorDia  Decimal     @db.Decimal(12, 2)
+  foto          String
+  conCarga      Boolean     @default(false)
+  nivelCarga    NivelCarga?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  medidor       Medidor?
+  reservas      Reserva[]
+  favoritos     Favorito[]
+}
+
+model Medidor {
+  id                 String            @id @default(uuid())
+  garaje             Garaje            @relation(fields: [garajeId], references: [id], onDelete: Cascade)
+  garajeId           String            @unique
+  tuyaDeviceId       String            @unique
+  nombre             String
+  enLinea            Boolean           @default(false)
+  soportaComando     Boolean           @default(false)
+  ultimaLecturaKwh   Decimal?          @db.Decimal(10, 3)
+  fechaUltimaLectura DateTime?
+  createdAt          DateTime          @default(now())
+  comandos           RegistroComando[]
+}
+
+model Reserva {
+  id                  String            @id @default(uuid())
+  conductor           Usuario           @relation(fields: [conductorId], references: [clerkId], onDelete: Cascade)
+  conductorId         String
+  garaje              Garaje?           @relation(fields: [garajeId], references: [id], onDelete: SetNull)
+  garajeId            String?
+  fechaInicio         DateTime
+  fechaFin            DateTime
+  cantidadDias        Int
+  totalAlquiler       Decimal           @db.Decimal(12, 2)
+  comision            Decimal           @db.Decimal(12, 2)
+  totalEnergia        Decimal           @default(0) @db.Decimal(12, 2)
+  netoPropietario     Decimal           @db.Decimal(12, 2)
+  estado              EstadoReserva     @default(CONFIRMADA)
+  terminosAceptadosEn DateTime
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  pago                Pago?
+  contrato            Contrato?
+  sesionDeCarga       SesionDeCarga?
+  calificaciones      Calificacion[]
+  comandos            RegistroComando[]
+
+  @@index([garajeId, fechaInicio, fechaFin])
+}
+
+model Pago {
+  id                String     @id @default(uuid())
+  reserva           Reserva    @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  reservaId         String     @unique
+  montoAlquiler     Decimal    @db.Decimal(12, 2)
+  montoEnergia      Decimal    @default(0) @db.Decimal(12, 2)
+  montoTotal        Decimal    @db.Decimal(12, 2)
+  estado            EstadoPago @default(PENDIENTE)
+  idPagoMercadoPago String?    @unique
+  idPreferencia     String?
+  fechaPago         DateTime?
+  createdAt         DateTime   @default(now())
+}
+
+model Contrato {
+  id              String    @id @default(uuid())
+  reserva         Reserva   @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  reservaId       String    @unique
+  numero          String    @unique
+  archivoPdf      String
+  fechaGeneracion DateTime  @default(now())
+  fechaEnvio      DateTime?
+}
+
+model SesionDeCarga {
+  id                String        @id @default(uuid())
+  reserva           Reserva       @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  reservaId         String        @unique
+  tarifa            TarifaCiudad? @relation(fields: [tarifaId], references: [id])
+  tarifaId          String?
+  lecturaInicialKwh Decimal?      @db.Decimal(10, 3)
+  lecturaFinalKwh   Decimal?      @db.Decimal(10, 3)
+  kwhConsumidos     Decimal?      @db.Decimal(10, 3)
+  tarifaAplicada    Decimal?      @db.Decimal(12, 2)
+  margenAplicado    Decimal?      @db.Decimal(5, 4)
+  costoEnergia      Decimal?      @db.Decimal(12, 2)
+  fechaInicio       DateTime      @default(now())
+  fechaFin          DateTime?
+  estado            EstadoSesion  @default(ABIERTA)
+}
+
+model TarifaCiudad {
+  id           String          @id @default(uuid())
+  ciudad       String
+  precioPorKwh Decimal         @db.Decimal(12, 2)
+  margen       Decimal         @default(0.01) @db.Decimal(5, 4)
+  vigenteDesde DateTime
+  fuente       String
+  createdAt    DateTime        @default(now())
+  sesiones     SesionDeCarga[]
+
+  @@index([ciudad, vigenteDesde])
+}
+
+model Calificacion {
+  id             String              @id @default(uuid())
+  reserva        Reserva             @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  reservaId      String
+  autor          Usuario             @relation(fields: [autorId], references: [clerkId], onDelete: Cascade)
+  autorId        String
+  sentido        SentidoCalificacion
+  puntaje        Int
+  comentario     String
+  incumplimiento Boolean             @default(false) // solo PROPIETARIO_A_CONDUCTOR: el conductor no se presentó
+  createdAt      DateTime            @default(now())
+
+  @@unique([reservaId, sentido])
+}
+
+model Favorito {
+  id        String   @id @default(uuid())
+  usuario   Usuario  @relation(fields: [usuarioId], references: [clerkId], onDelete: Cascade)
+  usuarioId String
+  garaje    Garaje   @relation(fields: [garajeId], references: [id], onDelete: Cascade)
+  garajeId  String
+  createdAt DateTime @default(now())
+
+  @@unique([usuarioId, garajeId])
+}
+
+model RegistroComando {
+  id         String        @id @default(uuid())
+  medidor    Medidor       @relation(fields: [medidorId], references: [id], onDelete: Cascade)
+  medidorId  String
+  reserva    Reserva?      @relation(fields: [reservaId], references: [id], onDelete: SetNull)
+  reservaId  String?
+  ejecutor   Usuario?      @relation(fields: [ejecutorId], references: [clerkId], onDelete: SetNull)
+  ejecutorId String?
+  accion     AccionComando
+  forzado    Boolean       @default(false)
+  exitoso    Boolean
+  createdAt  DateTime      @default(now())
+}
