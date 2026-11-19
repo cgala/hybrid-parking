@@ -3,7 +3,9 @@ import {
   misCargas,
   obtenerConsumo,
   cambiarEstadoCarga,
+  consultarEstadisticas,
 } from '@/utils/actions/carga';
+import GraficoConsumo from '@/components/carga/GraficoConsumo';
 import FormContainer from '@/components/form/FormContainer';
 import { SubmitButton } from '@/components/form/Buttons';
 import BotonActualizar from '@/components/carga/BotonActualizar';
@@ -15,7 +17,11 @@ const horaLocal = (iso: string) =>
     timeZone: 'America/Argentina/Buenos_Aires',
   }).format(new Date(iso));
 
-async function MisCargasPage() {
+async function MisCargasPage({
+  searchParams,
+}: {
+  searchParams: { consultar?: string };
+}) {
   const sesiones = await misCargas();
 
   if (sesiones.length === 0) {
@@ -47,6 +53,11 @@ async function MisCargasPage() {
           )
         )}
       </div>
+
+      <HistorialConsumo
+        sesiones={sesiones}
+        consultar={searchParams.consultar}
+      />
     </section>
   );
 }
@@ -159,11 +170,99 @@ function SesionCerrada({ sesion }: { sesion: Sesion }) {
           </p>
           <p className='text-xs text-muted-foreground'>
             {sesion.costoEnergia !== null
-              ? formatearMoneda(sesion.costoEnergia.toString())
+              ? `${formatearMoneda(sesion.costoEnergia.toString())}${
+                  sesion.tarifaAplicada !== null
+                    ? ` · $${Number(sesion.tarifaAplicada).toFixed(2)}/kWh`
+                    : ''
+                }`
               : '—'}
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+// UC-T6: botones "Consultar" por garaje y estadisticas con grafico.
+// La URL (?consultar=garajeId) decide si se consulta: estado en la URL,
+// igual que los filtros de la portada.
+function HistorialConsumo({
+  sesiones,
+  consultar,
+}: {
+  sesiones: Sesion[];
+  consultar?: string;
+}) {
+  const garajes = new Map<string, string>();
+  sesiones.forEach((sesion) => {
+    const garaje = sesion.reserva.garaje;
+    if (garaje?.id) garajes.set(garaje.id, garaje.nombre);
+  });
+  if (garajes.size === 0) return null;
+
+  return (
+    <div className='mt-12'>
+      <h2 className='text-xl font-semibold mb-2'>Historial de consumo</h2>
+      <p className='text-sm text-muted-foreground mb-4'>
+        Elegí un garaje donde hayas cargado: el medidor se consulta solo al
+        presionar.
+      </p>
+      <div className='flex flex-wrap gap-2'>
+        {[...garajes].map(([id, nombre]) => (
+          <Link
+            key={id}
+            href={`/mis-cargas?consultar=${id}`}
+            className={`rounded-md border px-3 py-1.5 text-xs font-medium ${
+              consultar === id
+                ? 'bg-primary text-primary-foreground border-primary'
+                : 'hover:bg-muted'
+            }`}
+          >
+            Consultar {nombre}
+          </Link>
+        ))}
+      </div>
+      {consultar && garajes.has(consultar) && (
+        <Estadisticas garajeId={consultar} />
+      )}
+    </div>
+  );
+}
+
+async function Estadisticas({ garajeId }: { garajeId: string }) {
+  const stats = await consultarEstadisticas(garajeId);
+
+  if (!stats.ok) {
+    return (
+      <p className='text-sm text-muted-foreground mt-4'>
+        El medidor no respondió. Probá consultar de nuevo en un rato.
+      </p>
+    );
+  }
+
+  return (
+    <div className='border rounded-md p-6 mt-4'>
+      <div className='flex justify-between items-center flex-wrap gap-2'>
+        <p className='text-sm'>
+          Hoy: <span className='font-bold'>{stats.hoy.toFixed(2)} kWh</span>
+          {' · '}Este mes:{' '}
+          <span className='font-bold'>{stats.mes.toFixed(2)} kWh</span>
+          {' · '}Total del medidor:{' '}
+          <span className='font-bold'>{stats.total.toFixed(2)} kWh</span>
+        </p>
+        <BotonActualizar />
+      </div>
+      <GraficoConsumo
+        titulo='Consumo por día (mes en curso)'
+        datos={stats.porDia}
+      />
+      <GraficoConsumo
+        titulo='Consumo por mes (año en curso)'
+        datos={stats.porMes}
+      />
+      <p className='text-xs text-muted-foreground mt-2'>
+        Consultado a las {horaLocal(stats.hora)}
+      </p>
     </div>
   );
 }

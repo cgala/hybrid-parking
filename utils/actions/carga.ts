@@ -10,6 +10,7 @@ import {
   getDeviceStatus,
   getEnergyStats,
   sendCommand,
+  getEnergyHistory,
 } from '@/utils/tuya';
 import { avisarPropietario } from '@/utils/email';
 import { calcularEnergia } from '@/utils/energia';
@@ -350,6 +351,7 @@ export const misCargas = async () => {
           fechaFin: true,
           garaje: {
             select: {
+              id: true,
               nombre: true,
               medidor: { select: { soportaComando: true } },
             },
@@ -464,4 +466,44 @@ export const cerrarSesionDeCarga = async ({
   });
 
   return { costoEnergia: calculo.costo, pendiente: false };
+};
+
+// UC-T6: estadisticas del medidor de un garaje donde el conductor cargo.
+// Se consulta a Tuya SOLO cuando el conductor presiona "Consultar".
+export const consultarEstadisticas = async (garajeId: string) => {
+  const user = await obtenerUsuarioAutenticado();
+
+  // Privacidad: solo quien tuvo sesiones de carga en ese garaje ve su medidor
+  const sesiones = await db.sesionDeCarga.count({
+    where: { reserva: { conductorId: user.id, garajeId } },
+  });
+  if (sesiones === 0) {
+    throw new Error('No tenés sesiones de carga en ese garaje');
+  }
+
+  const medidor = await db.medidor.findUnique({
+    where: { garajeId },
+    select: { tuyaDeviceId: true },
+  });
+  if (!medidor) throw new Error('El garaje no tiene medidor vinculado');
+
+  try {
+    const [stats, historial] = await Promise.all([
+      getEnergyStats(medidor.tuyaDeviceId),
+      getEnergyHistory(medidor.tuyaDeviceId),
+    ]);
+    return {
+      ok: true as const,
+      hoy: stats.hoy,
+      mes: stats.mes,
+      total: stats.total,
+      porDia: historial.porDia,
+      porMes: historial.porMes,
+      hora: new Date().toISOString(),
+    };
+  } catch (error) {
+    // 4a: Tuya no responde -> la pantalla conserva la lista de sesiones
+    console.log('No se pudieron consultar las estadísticas:', error);
+    return { ok: false as const };
+  }
 };

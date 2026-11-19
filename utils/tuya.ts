@@ -135,3 +135,33 @@ export async function sendCommand(deviceId: string, encender: boolean) {
     commands: [{ code: "switch_1", value: encender }],
   });
 }
+
+/** Historial para el grafico (UC-T6): por dia del mes en curso y por mes del año. */
+export async function getEnergyHistory(deviceId: string) {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  const anio = d.getFullYear();
+  const ym = `${anio}${p(d.getMonth() + 1)}`;
+  const base = `/v1.0/devices/${deviceId}/statistics`;
+
+  const [dias, meses] = await Promise.all([
+    tuyaGet(`${base}/days`, { code: "add_ele", start_day: `${ym}01`, end_day: `${ym}${p(d.getDate())}` }),
+    tuyaGet(`${base}/months`, { code: "add_ele", start_month: `${anio}01`, end_month: ym }),
+  ]);
+
+  // Tuya devuelve objetos { "20261118": "0.28" }: los ordenamos por clave
+  const porDia = Object.entries((dias.days ?? {}) as Record<string, string>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([fecha, kwh]) => ({
+      etiqueta: `${fecha.slice(6, 8)}/${fecha.slice(4, 6)}`, // DD/MM
+      kwh: Number(kwh),
+    }));
+  const porMes = Object.entries((meses.months ?? {}) as Record<string, string>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([mes, kwh]) => ({
+      etiqueta: `${mes.slice(4, 6)}/${mes.slice(2, 4)}`, // MM/AA
+      kwh: Number(kwh),
+    }));
+
+  return { porDia, porMes };
+}

@@ -1,3 +1,15 @@
+import dynamic from 'next/dynamic';
+
+// Leaflet toca window: solo puede renderizarse en el navegador (ssr: false)
+const SelectorUbicacion = dynamic(
+  () => import('@/components/garaje/SelectorUbicacion'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className='h-[300px] w-full rounded-md border bg-muted animate-pulse mt-4 mb-4' />
+    ),
+  }
+);
 import FormContainer from '@/components/form/FormContainer';
 import FormInput from '@/components/form/FormInput';
 import PriceInput from '@/components/form/PriceInput';
@@ -52,32 +64,12 @@ async function EditarGarajePage({ params }: { params: { id: string } }) {
             defaultValue={garaje.descripcion}
           />
 
-          <div className='grid md:grid-cols-2 gap-8 mt-4 mb-4'>
-            <FormInput
-              type='text'
-              name='direccion'
-              label='Dirección'
-              defaultValue={garaje.direccion}
-            />
-            <FormInput
-              type='text'
-              name='ciudad'
-              label='Ciudad'
-              defaultValue={garaje.ciudad}
-            />
-            <FormInput
-              type='text'
-              name='latitud'
-              label='Latitud'
-              defaultValue={String(garaje.latitud)}
-            />
-            <FormInput
-              type='text'
-              name='longitud'
-              label='Longitud'
-              defaultValue={String(garaje.longitud)}
-            />
-          </div>
+          <SelectorUbicacion
+            direccionInicial={garaje.direccion}
+            ciudadInicial={garaje.ciudad}
+            latitudInicial={garaje.latitud}
+            longitudInicial={garaje.longitud}
+          />
 
           <h3 className='text-lg font-medium mb-4 mt-8'>Dimensiones (metros)</h3>
           <div className='grid md:grid-cols-3 gap-8 mb-4'>

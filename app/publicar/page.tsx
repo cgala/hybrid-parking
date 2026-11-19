@@ -1,3 +1,15 @@
+import dynamic from 'next/dynamic';
+
+// Leaflet toca window: solo puede renderizarse en el navegador (ssr: false)
+const SelectorUbicacion = dynamic(
+  () => import('@/components/garaje/SelectorUbicacion'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className='h-[300px] w-full rounded-md border bg-muted animate-pulse mt-4 mb-4' />
+    ),
+  }
+);
 import FormContainer from '@/components/form/FormContainer';
 import FormInput from '@/components/form/FormInput';
 import PriceInput from '@/components/form/PriceInput';
@@ -27,23 +39,7 @@ function PublicarGarajePage() {
             labelText='Descripción (10 a 1000 palabras)'
           />
 
-          <div className='grid md:grid-cols-2 gap-8 mt-4 mb-4'>
-            <FormInput type='text' name='direccion' label='Dirección' />
-            <FormInput type='text' name='ciudad' label='Ciudad' defaultValue='Rosario' />
-            {/* El mapa con pin llega en el paso 5; por ahora coordenadas a mano */}
-            <FormInput
-              type='text'
-              name='latitud'
-              label='Latitud'
-              defaultValue='-32.9468'
-            />
-            <FormInput
-              type='text'
-              name='longitud'
-              label='Longitud'
-              defaultValue='-60.6393'
-            />
-          </div>
+          <SelectorUbicacion />
 
           <h3 className='text-lg font-medium mb-4 mt-8'>Dimensiones (metros)</h3>
           <div className='grid md:grid-cols-3 gap-8 mb-4'>
