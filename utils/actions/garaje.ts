@@ -52,7 +52,7 @@ export const buscarGarajes = async ({
 }) => {
   return db.garaje.findMany({
     where: {
-      ...(zona ? { zona } : {}),
+      ...(zona ? { zona:zona } : {}),
       ...(conCarga ? { conCarga: true } : {}),
       OR: [
         { nombre: { contains: busqueda, mode: 'insensitive' } },
@@ -192,7 +192,9 @@ export const alternarFavorito = async (prevState: {
   const { garajeId, favoritoId, pathname } = prevState;
   try {
     if (favoritoId) {
-      await db.favorito.delete({ where: { id: favoritoId } });
+      await db.favorito.delete({
+        where: { id: favoritoId, usuarioId: user.id }, // solo el dueño puede borrarlo
+      });
     } else {
       await db.favorito.create({
         data: { garajeId, usuarioId: user.id },

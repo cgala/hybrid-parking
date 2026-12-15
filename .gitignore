@@ -39,3 +39,6 @@ next-env.d.ts
 # material de contexto
 CLAUDE.md
 /docs
+
+# material de estudio generado
+Claude outputs/

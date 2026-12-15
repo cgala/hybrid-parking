@@ -4,6 +4,11 @@ import { createClient } from '@supabase/supabase-js';
 // El resto de la app solo conoce subirImagen / subirPdf; si mañana cambiamos
 // de proveedor de archivos, solo se toca este módulo.
 
+export interface AlmacenDeArchivos {
+  subirImagen(imagen: File): Promise<string>;
+  subirPdf(archivo: Buffer, nombreArchivo: string): Promise<string>;
+}
+
 const bucket = 'hybrid-parking';
 
 const url = process.env.SUPABASE_URL as string;
@@ -50,4 +55,11 @@ export const subirPdf = async (archivo: Buffer, nombreArchivo: string) => {
   }
 
   return supabase.storage.from(bucket).getPublicUrl(ruta).data.publicUrl;
+};
+
+// El adaptador, verificado contra el contrato: si una firma no coincide,
+// TypeScript marca error aca mismo. (Solo tipos: se borra al compilar.)
+export const almacenSupabase: AlmacenDeArchivos = {
+  subirImagen: subirImagen,
+  subirPdf: subirPdf,
 };

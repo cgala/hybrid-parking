@@ -83,6 +83,9 @@ export const esquemaCalificacion = z.object({
 });
 
 export function validarConEsquema<T>(schema: ZodSchema<T>, data: unknown): T {
+  //safeParse
+  //{ success: true,  data: {...} }     // absuelto: datos limpios y tipados
+  //{ success: false, error: {...} }    // culpable: el detalle de cada cargo
   const result = schema.safeParse(data);
 
   if (!result.success) {
