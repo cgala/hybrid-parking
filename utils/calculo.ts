@@ -4,6 +4,7 @@
 
 export const COMISION = 0.15; // 15 % sobre el alquiler, la paga el propietario
 
+//horas × minutos × segundos × milisegundos = 86.400.000
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 
 export const calcularTotales = ({
